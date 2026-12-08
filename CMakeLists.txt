@@ -296,150 +296,166 @@ if(NOT UMF_LINK_HWLOC_STATICALLY)
 endif()
 
 if(UMF_LINK_HWLOC_STATICALLY)
-    if(NOT DEFINED UMF_HWLOC_TAG)
-        set(UMF_HWLOC_TAG hwloc-2.13.0)
-    endif()
-
-    if(UMF_HWLOC_SOURCE_DIR)
-        if(NOT IS_DIRECTORY "${UMF_HWLOC_SOURCE_DIR}")
-            message(
-                FATAL_ERROR
-                    "UMF_HWLOC_SOURCE_DIR (${UMF_HWLOC_SOURCE_DIR}) is not a directory"
-            )
-        endif()
-        # A directory URL is copied into the build tree, so the local clone is
-        # not patched or built in place.
-        set(UMF_HWLOC_SOURCE_ARGS URL ${UMF_HWLOC_SOURCE_DIR})
+    if(TARGET "${UMF_HWLOC_NAME}")
+        message(STATUS "Using existing hwloc target: ${UMF_HWLOC_NAME}")
+        set(LIBHWLOC_FOUND TRUE)
+    elseif(NOT UMF_HWLOC_NAME STREQUAL "hwloc")
         message(
-            STATUS
-                "Will use local hwloc sources from ${UMF_HWLOC_SOURCE_DIR} and link it statically"
+            FATAL_ERROR
+                "UMF_HWLOC_NAME is set to '${UMF_HWLOC_NAME}', but no such CMake target exists."
         )
     else()
-        set(UMF_HWLOC_SOURCE_ARGS GIT_REPOSITORY ${UMF_HWLOC_REPO} GIT_TAG
-                                  ${UMF_HWLOC_TAG})
-        message(
-            STATUS
-                "Will fetch hwloc from ${UMF_HWLOC_REPO} (tag: ${UMF_HWLOC_TAG}) and link it statically"
-        )
-    endif()
-
-    if(WINDOWS)
-        set(HWLOC_ENABLE_TESTING OFF)
-        set(HWLOC_SKIP_LSTOPO ON)
-        set(HWLOC_SKIP_TOOLS ON)
-        set(HWLOC_SKIP_INCLUDES ON)
-
-        FetchContent_Declare(hwloc_targ ${UMF_HWLOC_SOURCE_ARGS} SOURCE_SUBDIR
-                                        contrib/windows-cmake/)
-        FetchContent_MakeAvailable(hwloc_targ)
-
-        set(HWLOC_LIB_PATH "")
-        if(CMAKE_GENERATOR STREQUAL "NMake Makefiles")
-            set(HWLOC_LIB_PATH "${hwloc_targ_BINARY_DIR}/hwloc.lib")
-        else()
-            set(HWLOC_LIB_PATH "${hwloc_targ_BINARY_DIR}/lib/hwloc.lib")
+        if(NOT DEFINED UMF_HWLOC_TAG)
+            set(UMF_HWLOC_TAG hwloc-2.13.0)
         endif()
 
-        get_filename_component(LIBHWLOC_LIBRARY_DIRS ${HWLOC_LIB_PATH}
-                               DIRECTORY)
-        set(LIBHWLOC_LIBRARIES ${HWLOC_LIB_PATH})
-        set(LIBHWLOC_INCLUDE_DIRS ${hwloc_targ_BINARY_DIR}/include)
-        set(LIBHWLOC_FOUND TRUE)
-    else() # not Windows
-        find_program(AUTORECONF_EXECUTABLE autoreconf)
-        if(NOT AUTORECONF_EXECUTABLE)
-            message(
-                FATAL_ERROR
-                    "autoreconf is not installed, but it's needed in hwloc configure step. "
-                    "Either install it, or set UMF_LINK_HWLOC_STATICALLY=OFF and install hwloc >= 2.3.0 in your system."
-            )
-        endif()
-        FetchContent_Declare(
-            hwloc_targ_sources ${UMF_HWLOC_SOURCE_ARGS} SOURCE_SUBDIR
-                               "non-existing-dir")
-        FetchContent_MakeAvailable(hwloc_targ_sources)
-
-        include(ExternalProject)
-
-        set(hwloc_targ_PREFIX ${CMAKE_BINARY_DIR}/hwloc_targ-prefix)
-        set(hwloc_targ_SOURCE_DIR ${hwloc_targ_sources_SOURCE_DIR})
-        set(hwloc_targ_BINARY_DIR ${hwloc_targ_PREFIX})
-
-        # CC/CXX/CFLAGS/CXXFLAGS are not forwarded by CMake into the autotools
-        # ./configure invocation below, so hwloc would otherwise be built with
-        # the ambient host compiler instead of the one CMake was configured to
-        # use (e.g. a sysroot- or toolchain-file-pinned compiler), causing an
-        # ABI mismatch against the rest of the build. CC/CXX are passed as
-        # space-separated "compiler [flags...]" strings (like CC="ccache gcc"),
-        # so --sysroot/--gcc-toolchain can be appended directly; make
-        # word-splits them unquoted when invoking the compiler.
-        set(UMF_HWLOC_CC "${CMAKE_C_COMPILER}")
-        set(UMF_HWLOC_CXX "${CMAKE_CXX_COMPILER}")
-        if(CMAKE_SYSROOT)
-            string(APPEND UMF_HWLOC_CC " --sysroot=${CMAKE_SYSROOT}")
-            string(APPEND UMF_HWLOC_CXX " --sysroot=${CMAKE_SYSROOT}")
-        endif()
-        if(CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN AND CMAKE_C_COMPILER_ID MATCHES
-                                                   "Clang|IntelLLVM")
-            string(APPEND UMF_HWLOC_CC
-                   " --gcc-toolchain=${CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN}")
-        endif()
-        if(CMAKE_CXX_COMPILER_EXTERNAL_TOOLCHAIN AND CMAKE_CXX_COMPILER_ID
-                                                     MATCHES "Clang|IntelLLVM")
-            string(APPEND UMF_HWLOC_CXX
-                   " --gcc-toolchain=${CMAKE_CXX_COMPILER_EXTERNAL_TOOLCHAIN}")
-        endif()
-
-        set(UMF_HWLOC_PATCH_CMD
-            "git apply --reverse --check ${PROJECT_SOURCE_DIR}/cmake/fix_coverity_issues.patch || git apply ${PROJECT_SOURCE_DIR}/cmake/fix_coverity_issues.patch"
-        )
         if(UMF_HWLOC_SOURCE_DIR)
-            # Drop build artifacts copied over from an already built local tree
-            set(UMF_HWLOC_PATCH_CMD
-                "(test ! -f Makefile || make distclean) && (${UMF_HWLOC_PATCH_CMD})"
+            if(NOT IS_DIRECTORY "${UMF_HWLOC_SOURCE_DIR}")
+                message(
+                    FATAL_ERROR
+                        "UMF_HWLOC_SOURCE_DIR (${UMF_HWLOC_SOURCE_DIR}) is not a directory"
+                )
+            endif()
+            # A directory URL is copied into the build tree, so the local clone
+            # is not patched or built in place.
+            set(UMF_HWLOC_SOURCE_ARGS URL ${UMF_HWLOC_SOURCE_DIR})
+            message(
+                STATUS
+                    "Will use local hwloc sources from ${UMF_HWLOC_SOURCE_DIR} and link it statically"
+            )
+        else()
+            set(UMF_HWLOC_SOURCE_ARGS GIT_REPOSITORY ${UMF_HWLOC_REPO} GIT_TAG
+                                      ${UMF_HWLOC_TAG})
+            message(
+                STATUS
+                    "Will fetch hwloc from ${UMF_HWLOC_REPO} (tag: ${UMF_HWLOC_TAG}) and link it statically"
             )
         endif()
 
-        ExternalProject_Add(
-            hwloc_targ
-            PREFIX ${hwloc_targ_PREFIX}
-            SOURCE_DIR ${hwloc_targ_SOURCE_DIR}
-            DOWNLOAD_COMMAND ""
-            UPDATE_COMMAND ""
-            UPDATE_DISCONNECTED TRUE
-            PATCH_COMMAND sh -c "${UMF_HWLOC_PATCH_CMD}"
-            CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env "CC=${UMF_HWLOC_CC}"
-                              "CXX=${UMF_HWLOC_CXX}" <SOURCE_DIR>/autogen.sh
-            COMMAND
-                ${CMAKE_COMMAND} -E env "CC=${UMF_HWLOC_CC}"
-                "CXX=${UMF_HWLOC_CXX}" <SOURCE_DIR>/configure
-                --prefix=<INSTALL_DIR> --enable-static=yes --enable-shared=no
-                --disable-libxml2 --disable-pci --disable-levelzero
-                --disable-opencl --disable-cuda --disable-nvml --disable-libudev
-                --disable-rsmi CFLAGS=-fPIC CXXFLAGS=-fPIC
-            BUILD_COMMAND make
-            BUILD_IN_SOURCE TRUE
-            INSTALL_COMMAND make install
-            BUILD_BYPRODUCTS <INSTALL_DIR>/lib/libhwloc.a)
+        if(WINDOWS)
+            set(HWLOC_ENABLE_TESTING OFF)
+            set(HWLOC_SKIP_LSTOPO ON)
+            set(HWLOC_SKIP_TOOLS ON)
+            set(HWLOC_SKIP_INCLUDES ON)
 
-        add_library(hwloc INTERFACE)
-        target_link_libraries(hwloc
-                              INTERFACE ${hwloc_targ_BINARY_DIR}/lib/libhwloc.a)
-        add_dependencies(hwloc hwloc_targ)
+            FetchContent_Declare(
+                hwloc_targ ${UMF_HWLOC_SOURCE_ARGS} SOURCE_SUBDIR
+                           contrib/windows-cmake/)
+            FetchContent_MakeAvailable(hwloc_targ)
 
-        set(LIBHWLOC_LIBRARY_DIRS ${hwloc_targ_BINARY_DIR}/lib)
-        set(LIBHWLOC_INCLUDE_DIRS ${hwloc_targ_BINARY_DIR}/include)
-        set(LIBHWLOC_LIBRARIES ${hwloc_targ_BINARY_DIR}/lib/libhwloc.a)
-        set(LIBHWLOC_FOUND TRUE)
+            set(HWLOC_LIB_PATH "")
+            if(CMAKE_GENERATOR STREQUAL "NMake Makefiles")
+                set(HWLOC_LIB_PATH "${hwloc_targ_BINARY_DIR}/hwloc.lib")
+            else()
+                set(HWLOC_LIB_PATH "${hwloc_targ_BINARY_DIR}/lib/hwloc.lib")
+            endif()
 
-        if(NOT UMF_BUILD_SHARED_LIBRARY)
-            install(
-                FILES ${LIBHWLOC_LIBRARIES}
-                DESTINATION ${CMAKE_INSTALL_LIBDIR}
-                RENAME libumf_hwloc.a
-                COMPONENT umf)
+            get_filename_component(LIBHWLOC_LIBRARY_DIRS ${HWLOC_LIB_PATH}
+                                   DIRECTORY)
+            set(LIBHWLOC_LIBRARIES ${HWLOC_LIB_PATH})
+            set(LIBHWLOC_INCLUDE_DIRS ${hwloc_targ_BINARY_DIR}/include)
+            set(LIBHWLOC_FOUND TRUE)
+        else() # not Windows
+            find_program(AUTORECONF_EXECUTABLE autoreconf)
+            if(NOT AUTORECONF_EXECUTABLE)
+                message(
+                    FATAL_ERROR
+                        "autoreconf is not installed, but it's needed in hwloc configure step. "
+                        "Either install it, or set UMF_LINK_HWLOC_STATICALLY=OFF and install hwloc >= 2.3.0 in your system."
+                )
+            endif()
+            FetchContent_Declare(
+                hwloc_targ_sources ${UMF_HWLOC_SOURCE_ARGS} SOURCE_SUBDIR
+                                   "non-existing-dir")
+            FetchContent_MakeAvailable(hwloc_targ_sources)
+
+            include(ExternalProject)
+
+            set(hwloc_targ_PREFIX ${CMAKE_BINARY_DIR}/hwloc_targ-prefix)
+            set(hwloc_targ_SOURCE_DIR ${hwloc_targ_sources_SOURCE_DIR})
+            set(hwloc_targ_BINARY_DIR ${hwloc_targ_PREFIX})
+
+            # CC/CXX/CFLAGS/CXXFLAGS are not forwarded by CMake into the
+            # autotools ./configure invocation below, so hwloc would otherwise
+            # be built with the ambient host compiler instead of the one CMake
+            # was configured to use (e.g. a sysroot- or toolchain-file-pinned
+            # compiler), causing an ABI mismatch against the rest of the build.
+            # CC/CXX are passed as space-separated "compiler [flags...]" strings
+            # (like CC="ccache gcc"), so --sysroot/--gcc-toolchain can be
+            # appended directly; make word-splits them unquoted when invoking
+            # the compiler.
+            set(UMF_HWLOC_CC "${CMAKE_C_COMPILER}")
+            set(UMF_HWLOC_CXX "${CMAKE_CXX_COMPILER}")
+            if(CMAKE_SYSROOT)
+                string(APPEND UMF_HWLOC_CC " --sysroot=${CMAKE_SYSROOT}")
+                string(APPEND UMF_HWLOC_CXX " --sysroot=${CMAKE_SYSROOT}")
+            endif()
+            if(CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN
+               AND CMAKE_C_COMPILER_ID MATCHES "Clang|IntelLLVM")
+                string(
+                    APPEND UMF_HWLOC_CC
+                    " --gcc-toolchain=${CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN}")
+            endif()
+            if(CMAKE_CXX_COMPILER_EXTERNAL_TOOLCHAIN
+               AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|IntelLLVM")
+                string(
+                    APPEND UMF_HWLOC_CXX
+                    " --gcc-toolchain=${CMAKE_CXX_COMPILER_EXTERNAL_TOOLCHAIN}")
+            endif()
+
+            set(UMF_HWLOC_PATCH_CMD
+                "git apply --reverse --check ${PROJECT_SOURCE_DIR}/cmake/fix_coverity_issues.patch || git apply ${PROJECT_SOURCE_DIR}/cmake/fix_coverity_issues.patch"
+            )
+            if(UMF_HWLOC_SOURCE_DIR)
+                # Drop build artifacts copied over from an already built local
+                # tree
+                set(UMF_HWLOC_PATCH_CMD
+                    "(test ! -f Makefile || make distclean) && (${UMF_HWLOC_PATCH_CMD})"
+                )
+            endif()
+
+            ExternalProject_Add(
+                hwloc_targ
+                PREFIX ${hwloc_targ_PREFIX}
+                SOURCE_DIR ${hwloc_targ_SOURCE_DIR}
+                DOWNLOAD_COMMAND ""
+                UPDATE_COMMAND ""
+                UPDATE_DISCONNECTED TRUE
+                PATCH_COMMAND sh -c "${UMF_HWLOC_PATCH_CMD}"
+                CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env "CC=${UMF_HWLOC_CC}"
+                                  "CXX=${UMF_HWLOC_CXX}" <SOURCE_DIR>/autogen.sh
+                COMMAND
+                    ${CMAKE_COMMAND} -E env "CC=${UMF_HWLOC_CC}"
+                    "CXX=${UMF_HWLOC_CXX}" <SOURCE_DIR>/configure
+                    --prefix=<INSTALL_DIR> --enable-static=yes
+                    --enable-shared=no --disable-libxml2 --disable-pci
+                    --disable-levelzero --disable-opencl --disable-cuda
+                    --disable-nvml --disable-libudev --disable-rsmi CFLAGS=-fPIC
+                    CXXFLAGS=-fPIC
+                BUILD_COMMAND make
+                BUILD_IN_SOURCE TRUE
+                INSTALL_COMMAND make install
+                BUILD_BYPRODUCTS <INSTALL_DIR>/lib/libhwloc.a)
+
+            add_library(hwloc INTERFACE)
+            target_link_libraries(
+                hwloc INTERFACE ${hwloc_targ_BINARY_DIR}/lib/libhwloc.a)
+            add_dependencies(hwloc hwloc_targ)
+
+            set(LIBHWLOC_LIBRARY_DIRS ${hwloc_targ_BINARY_DIR}/lib)
+            set(LIBHWLOC_INCLUDE_DIRS ${hwloc_targ_BINARY_DIR}/include)
+            set(LIBHWLOC_LIBRARIES ${hwloc_targ_BINARY_DIR}/lib/libhwloc.a)
+            set(LIBHWLOC_FOUND TRUE)
+
+            if(NOT UMF_BUILD_SHARED_LIBRARY)
+                install(
+                    FILES ${LIBHWLOC_LIBRARIES}
+                    DESTINATION ${CMAKE_INSTALL_LIBDIR}
+                    RENAME libumf_hwloc.a
+                    COMPONENT umf)
+            endif()
         endif()
-    endif()
+    endif() # TARGET UMF_HWLOC_NAME
 endif() # UMF_LINK_HWLOC_STATICALLY
 
 message(STATUS "    LIBHWLOC_LIBRARIES = ${LIBHWLOC_LIBRARIES}")
