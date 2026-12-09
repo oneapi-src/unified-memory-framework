@@ -663,10 +663,9 @@ static umf_result_t cu_memory_provider_get_min_page_size(void *provider,
 
     cu_memory_provider_t *cu_provider = (cu_memory_provider_t *)provider;
 
-    CUresult cu_result = cu_get_granularity(
-        cu_provider->device, CU_MEM_ALLOC_GRANULARITY_MINIMUM, pageSize);
+    *pageSize = cu_provider->min_alignment;
 
-    return cu2umf_result(cu_result);
+    return UMF_RESULT_SUCCESS;
 }
 
 static umf_result_t
