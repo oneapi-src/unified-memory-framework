@@ -45,6 +45,7 @@ jobs:
       with:
         languages: cpp
         trap-caching: false
+        queries: security-extended
 
     - name: "[Win] Restore vcpkg cache"
       if: matrix.os == 'windows-latest'
