@@ -38,7 +38,8 @@ set(UMF_LIBS umf_utils umf_ba umf_coarse $<BUILD_INTERFACE:${UMF_HWLOC_NAME}>)
 
 if(UMF_LINK_HWLOC_STATICALLY
    AND NOT UMF_BUILD_SHARED_LIBRARY
-   AND NOT WINDOWS)
+   AND NOT WINDOWS
+   AND TARGET hwloc_targ)
     # BUILD_INTERFACE is omitted from installed exports, so installed consumers
     # need a separate dependency on the bundled archive at a relocatable path.
     list(
