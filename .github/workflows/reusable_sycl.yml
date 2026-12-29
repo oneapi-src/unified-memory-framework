@@ -28,13 +28,20 @@ jobs:
     # 1. Install sycl
 
     - name: Download llvm daily release
+      env:
+        # Unauthenticated API calls are limited to 60/h per IP.
+        GH_TOKEN: ${{ github.token }}
       run: |
         if [ "${{ matrix.llvm_tag }}" == "latest" ]; then
-          llvm_tag=$(curl -s https://api.github.com/repos/intel/llvm/releases | awk -F'"' '/"tag_name": "nightly/ {print $4; exit}')
+          llvm_tag=$(curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/intel/llvm/releases | awk -F'"' '/"tag_name": "nightly/ {print $4; exit}')
         else
           llvm_tag="${{ matrix.llvm_tag }}"
         fi
         echo "llvm tag: $llvm_tag"
+        if [ -z "$llvm_tag" ]; then
+          echo "::error::Could not determine the latest llvm nightly tag from the GitHub API"
+          exit 1
+        fi
         download_url="https://github.com/intel/llvm/releases/download/${llvm_tag}/sycl_linux.tar.gz"
         wget --no-verbose $download_url -O sycl_linux.tar.gz
 
