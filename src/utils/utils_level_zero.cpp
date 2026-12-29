@@ -152,7 +152,7 @@ struct DlHandleCloser {
 };
 
 std::unique_ptr<void, DlHandleCloser> zeDlHandle = nullptr;
-int InitLevelZeroOps() {
+static int utils_ze_init_level_zero_ops_dlopen(void) {
 #ifdef _WIN32
     const char *lib_name = "ze_loader.dll";
 #else
@@ -309,7 +309,7 @@ int InitLevelZeroOps() {
 }
 
 #else // USE_DLOPEN
-int InitLevelZeroOps() {
+static int utils_ze_init_level_zero_ops_linked(void) {
     // Level Zero is linked statically but we prepare ops structure to
     // make test code consistent
     libze_ops.zeInit = zeInit;
@@ -354,7 +354,12 @@ static UTIL_ONCE_FLAG level_zero_init_flag = UTIL_ONCE_FLAG_INIT;
 static int InitResult;
 
 static void utils_ze_init_level_zero_once(void) {
-    InitResult = InitLevelZeroOps();
+    // distinct names - this file is built with and without USE_DLOPEN
+#if USE_DLOPEN
+    InitResult = utils_ze_init_level_zero_ops_dlopen();
+#else
+    InitResult = utils_ze_init_level_zero_ops_linked();
+#endif
     if (InitResult != 0) {
         return;
     }
