@@ -122,7 +122,7 @@ jobs:
 
     - name: Initialize vcpkg
       if: steps.cache.outputs.cache-hit != 'true'
-      uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
+      uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165 # v11.7
       with:
         vcpkgGitCommitId: 9e593bb18ea69cc5095e012465dcd675a822ed0d # 29.07.2026
         vcpkgDirectory: ${{env.BUILD_DIR}}/vcpkg
